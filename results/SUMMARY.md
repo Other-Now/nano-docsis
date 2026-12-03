@@ -32,6 +32,8 @@ The raw output is in `udp/reg1000_*`.
 | late, bad-slot, oversize, decode errors, UDP send errors | 0, 0, 0, 0, 0 |
 | MAC re-inits (16 T3 timeouts) | 0 |
 
+The same run on a GitHub Actions runner (CI run 47113179371, job `build-test`) registered all 1000 in 8.378 s. Its three captures (39,612 + 50,071 + 57,270 frames) were also 0 malformed, 0 expert errors and 0 bad HCS.
+
 The virtual-time prediction for the same settings is 9.35 s (seed 1), 9.20 s (seed 2) and 9.39 s (seed 3).
 
 ## 2. Ranging backoff sweep (virtual time, 1000 modems, all powered on at t=0)
@@ -116,7 +118,7 @@ The target is `fuzz/fuzz_codec.cpp`, built with clang 20, libFuzzer, ASan and UB
 |---|---|---|---|---|---|
 | checksums verified (production decoder), 45 s | 19.4 M | 647 | 804 | 30 | 0 |
 | checksum bypass (`FUZZING_BUILD_MODE_UNSAFE_FOR_PRODUCTION`), 60 s | 12.3 M | 776 | 1,792 | 218 | 0 |
-| checksum bypass, 600 s | FUZZ_EXECS | FUZZ_COV | FUZZ_FT | FUZZ_CORP | 0 |
+| checksum bypass, 600 s | **118.4 M** | 780 | 2,032 | 227 | **0** |
 
 ## 6. Tests
 
@@ -131,6 +133,16 @@ The target is `fuzz/fuzz_codec.cpp`, built with clang 20, libFuzzer, ASan and UB
 - the scheduler: FCFS head-of-line, DRR overtake, oversize refusal, re-request, drop;
 - whole-system virtual-time runs: 50 modems clean, determinism, the backoff-collision relationship, the traffic phase, and FCFS ≡ DRR(q ≥ max).
 
-## 7. Kubernetes (kind, GitHub Actions only)
+## 7. Kubernetes (kind in GitHub Actions)
 
-This box has no Docker, so the kind job runs only in CI: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml), job `kind-e2e`. It runs the CMTS as a Deployment with a UDP Service, and 4 `cm_sim` pods as an Indexed Job (250 modems each). See the CI run linked from the README for the numbers. None are quoted here until that run exists.
+This box has no Docker, so this job runs only in CI. [`.github/workflows/ci.yml`](../.github/workflows/ci.yml), job `kind-e2e`, runs `tools/kind_e2e.sh`. It deploys the CMTS as a Deployment with a UDP Service (`cmts:6969`), and 4 `cm_sim` pods as an Indexed Job (250 modems each, node id = `JOB_COMPLETION_INDEX + 1`). All modems power on at once, with ranging backoff [6,10]. The run is CI run 47113179371 (2026-12-03), artifact `kind-e2e`.
+
+| | value |
+|---|---|
+| all 1000 registered (CMTS log) | **9.346 s** |
+| per-pod "all 250 registered" | 8.87 / 9.09 / 8.69 / 9.43 s |
+| per-modem p50 per pod | 3.45 / 3.85 / 4.31 / 4.05 s |
+| per-modem max | 9.43 s |
+| MAC re-inits, downstream decode errors, send errors | 0, 0, 0 |
+
+This sits within 3% of the laptop UDP run (9.63 s) and of the virtual-time prediction (9.35 s). The pod network adds no visible effect at this scale.

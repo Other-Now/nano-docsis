@@ -35,6 +35,7 @@ The timebase is 25 µs minislots (UCD minislot size = 4 ticks of 6.25 µs). Each
 
 Full tables and the commands that produce them: [results/SUMMARY.md](results/SUMMARY.md).
 
+- **Registration, 1000 modems on Kubernetes (kind, GitHub Actions):** the CMTS pod plus 4 node pods × 250 modems. All 1000 were registered **9.35 s** after power-on, with 0 MAC re-inits.
 - **Registration, 1000 modems over UDP:** 4 `cm_sim` processes × 250 modems, all powered on at once, all 1000 registered in **9.63 s**. Per-modem p50 is 3.4–4.4 s and max 9.7 s. 4,587 initial-ranging collisions, 0 late bursts, 0 bad-slot bursts, 0 decode errors. The virtual-time model predicts 9.35 s for the same settings.
 - **Ranging backoff matters more than anything else.** The time to register 1000 modems is U-shaped in the Ranging Backoff window:
 
@@ -56,7 +57,7 @@ Full tables and the commands that produce them: [results/SUMMARY.md](results/SUM
 
   Over UDP, light-modem grant latency p50 falls from 34 ms to 16 ms.
 - **Wireshark:** 159,076 frames from three captures (registration plus two traffic runs) through tshark 4.2.2's DOCSIS dissector. **0 malformed, 0 expert errors, 0 bad HCS.** That covers all 9 MMM types, REQ frames, Packet PDUs and EHDR piggyback requests. A planted-corruption control capture confirms the check catches bad HCS and truncation.
-- **Fuzzing:** a libFuzzer + ASan + UBSan target on the decoder checks a round-trip property: decode → encode → decode must be equal. See SUMMARY for exec counts. 0 crashes.
+- **Fuzzing:** a libFuzzer + ASan + UBSan target on the decoder checks a round-trip property: decode → encode → decode must be equal. 118.4M executions in 10 minutes, 0 crashes.
 - **Tests:** 17 unit and integration tests (~20k checks), also run under ASan + UBSan.
 
 ### Things that went wrong, and what found them
@@ -102,6 +103,6 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs four things:
 - **One downstream and one upstream channel.** No channel bonding, no MDD-driven channel selection, no DBC/DCC, no OFDMA (MAP v5).
 - **No DHCP, ToD, TFTP config file, CMTS MIC or BPI+.** After ranging, a CM sends a built-in REG-REQ-MP. No service flows or QoS classes beyond a single SID per modem.
 - **No concatenation, fragmentation or queue-depth requests.** That is why a modem gets one packet per request–grant cycle. It is also why DRR plateaus at a Jain index of ~0.9.
-- **Laptop numbers.** All numbers come from one laptop: WSL2, 4 vCPUs, loopback UDP. The kind numbers come only from GitHub Actions.
+- **Where the numbers come from.** All local numbers come from one laptop: WSL2, 4 vCPUs, loopback UDP. The kind numbers come only from GitHub Actions (run 47113179371).
 
 The spec, CM-SP-MULPIv3.1-I12, is available from CableLabs. It is not included here.
