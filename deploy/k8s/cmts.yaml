@@ -1,0 +1,32 @@
+# The CMTS: one pod, reached by the modem pods through a UDP Service.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cmts
+  labels: {app: cmts}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: cmts}
+  template:
+    metadata:
+      labels: {app: cmts}
+    spec:
+      containers:
+        - name: cmts
+          image: nano-docsis:dev
+          imagePullPolicy: IfNotPresent
+          args: ["cmts", "--port", "6969", "--expect", "1000", "--rng-bo", "6,10"]
+          ports:
+            - {containerPort: 6969, protocol: UDP}
+          resources:
+            requests: {cpu: "500m", memory: "64Mi"}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cmts
+spec:
+  selector: {app: cmts}
+  ports:
+    - {name: docsis, port: 6969, targetPort: 6969, protocol: UDP}

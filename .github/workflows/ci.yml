@@ -1,0 +1,100 @@
+name: ci
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y tshark
+      - name: build (release)
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j4
+      - name: unit tests
+        run: ./build/unit_tests
+      - name: unit tests under ASan + UBSan
+        run: |
+          cmake -S . -B build-asan -DND_SANITIZE=ON -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build-asan -j4 --target unit_tests
+          ./build-asan/unit_tests
+      - name: 1000 modems over UDP + Wireshark dissector check
+        run: |
+          mkdir -p out
+          ./build/cmts --port 7000 --expect 1000 --rng-bo 6,10 --duration-s 40 --pcap out/reg1000.pcap \
+              > out/cmts.json 2> out/cmts.log &
+          sleep 0.5
+          for n in 1 2 3 4; do
+            ./build/cm_sim --cmts 127.0.0.1:7000 --cms 250 --node $n > out/node$n.json 2> out/node$n.log &
+          done
+          wait
+          cat out/cmts.json out/node*.json
+          grep "modems registered" out/cmts.log
+          bash tools/wireshark_check.sh out/reg1000.pcap | tee out/wireshark.txt
+      - name: traffic run (FCFS vs DRR) + Wireshark check
+        run: |
+          for p in fcfs drr; do
+            ./build/cmts --port 7001 --rng-bo 4,8 --policy $p --quantum 16 --duration-s 25 --pcap out/traffic_$p.pcap \
+                > out/cmts_t_$p.json 2>/dev/null &
+            sleep 0.3
+            ./build/cm_sim --cmts 127.0.0.1:7001 --cms 100 --node 1 --heavy 10 --heavy-bytes 1500 \
+                --light-gap-ms 100 --traffic-s 15 > out/node_t_$p.json
+            wait
+            echo "== $p"; cat out/cmts_t_$p.json out/node_t_$p.json
+            bash tools/wireshark_check.sh out/traffic_$p.pcap | tee -a out/wireshark.txt
+          done
+      - name: job summary
+        if: always()
+        run: |
+          {
+            echo '### nano-docsis'
+            echo '```'
+            cat out/*.json 2>/dev/null || true
+            cat out/wireshark.txt 2>/dev/null || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: udp-results
+          path: |
+            out/*.json
+            out/*.txt
+            out/*.log
+
+  fuzz:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: build libFuzzer target (clang, ASan + UBSan, checksum bypass)
+        run: |
+          clang++ -std=c++20 -O1 -g -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=undefined \
+            -DFUZZING_BUILD_MODE_UNSAFE_FOR_PRODUCTION -Iinclude src/crc.cpp src/mmm.cpp fuzz/fuzz_codec.cpp -o fuzz_codec
+      - name: fuzz 120 s from the seed corpus
+        run: |
+          mkdir -p corpus && cp fuzz/corpus/* corpus/
+          ./fuzz_codec -max_total_time=120 -max_len=2048 -print_final_stats=1 corpus 2>&1 | tail -20
+
+  kind-e2e:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: nd
+      - name: CMTS + 4 cm_sim pods (1000 modems) on kind
+        run: CLUSTER=nd OUT=kind_e2e.jsonl bash tools/kind_e2e.sh
+      - name: job summary
+        if: always()
+        run: |
+          { echo '### kind e2e'; echo '```'; cat kind_e2e.jsonl 2>/dev/null || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: debug
+        if: failure()
+        run: kubectl get pods -o wide; kubectl logs deploy/cmts --tail=100 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kind-e2e
+          path: kind_e2e.jsonl

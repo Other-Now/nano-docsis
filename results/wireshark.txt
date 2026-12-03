@@ -1,0 +1,63 @@
+## run1000.pcap
+frames=51238 malformed=0 expert_errors=0 expert_warnings=0 bad_hcs=0
+--- by DOCSIS management type (docsis_mgmt.type) ---
+   5816 1
+    119 2
+  29687 3
+   7166 4
+   2579 5
+   1000 14
+    119 33
+   1000 44
+   1000 45
+--- non-management frames ---
+REQ frames:      2752
+Packet PDUs:     0
+  with EHDR REQ: 0
+## traffic_fcfs.pcap
+frames=50463 malformed=0 expert_errors=0 expert_warnings=0 bad_hcs=0
+--- by DOCSIS management type (docsis_mgmt.type) ---
+   2420 1
+     50 2
+  12299 3
+    544 4
+    253 5
+    100 14
+     50 33
+    100 44
+    100 45
+--- non-management frames ---
+REQ frames:      16158
+Packet PDUs:     18389
+  with EHDR REQ: 10183
+## traffic_drr.pcap
+frames=57375 malformed=0 expert_errors=0 expert_warnings=0 bad_hcs=0
+--- by DOCSIS management type (docsis_mgmt.type) ---
+   2421 1
+     50 2
+  12299 3
+    530 4
+    257 5
+    100 14
+     50 33
+    100 44
+    100 45
+--- non-management frames ---
+REQ frames:      22912
+Packet PDUs:     18556
+  with EHDR REQ: 8231
+## planted-corruption control (corrupt.pcap)
+frames=12 malformed=1 expert_errors=2 expert_warnings=0 bad_hcs=1
+--- by DOCSIS management type (docsis_mgmt.type) ---
+      1 1
+      1 2
+      1 4
+      1 5
+      1 14
+      1 33
+      1 44
+      1 45
+--- non-management frames ---
+REQ frames:      1
+Packet PDUs:     2
+  with EHDR REQ: 1

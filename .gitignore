@@ -1,0 +1,4 @@
+build*/
+spec/*.pdf
+spec/mulpi.txt
+*.pcap

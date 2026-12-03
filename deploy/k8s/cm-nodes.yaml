@@ -1,0 +1,23 @@
+# Four "optical nodes", 250 modems each = 1000 modems. An Indexed Job gives
+# every pod JOB_COMPLETION_INDEX, which cm_sim turns into a unique node id
+# (and so unique modem MACs). Each pod exits 0 once all its modems register
+# and prints a JSON summary as its last log line.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cm-nodes
+spec:
+  completionMode: Indexed
+  completions: 4
+  parallelism: 4
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: cm-sim
+          image: nano-docsis:dev
+          imagePullPolicy: IfNotPresent
+          args: ["cm_sim", "--cmts", "cmts:6969", "--cms", "250", "--max-wait-s", "240"]
+          resources:
+            requests: {cpu: "250m", memory: "64Mi"}
